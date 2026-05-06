@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Analytics Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%238b5cf6'/%3E%3Cpath d='M3 17l6-6 4 4 8-8' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #f9fafb;
+      --bg-card: #ffffff;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #8b5cf6;       /* Violet 500 */
+      --primary-light: #f5f3ff; /* Violet 50 */
+      --primary-hover: #7c3aed; /* Violet 600 */
+      --success: #10b981;
+      --success-light: #d1fae5;
+      --danger: #ef4444;
+      --danger-light: #fee2e2;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+
+    /* TYPOGRAPHY */
+    h1, h2, h3, h4 { margin: 0; font-weight: 600; color: var(--text-main); letter-spacing: -0.02em; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    
+    /* UTILITIES */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+      padding: 24px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .flex-between { display: flex; align-items: center; justify-content: space-between; }
+    .flex-center { display: flex; align-items: center; justify-content: center; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .badge.purple { background: var(--primary-light); color: var(--primary); }
+    .badge.green { background: var(--success-light); color: var(--success); }
+    .badge.red { background: var(--danger-light); color: var(--danger); }
+    .badge.gray { background: #f3f4f6; color: #4b5563; }
+
+    /* BUTTONS */
+    .btn {
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: white; border: 1px solid var(--border); color: var(--text-main); }
+    .btn-outline:hover { background: #f9fafb; border-color: #d1d5db; }
+
+    /* LANDING PAGE */
+    #landing-view {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 40px;
+    }
+    .landing-container {
+      width: 100%;
+      max-width: 900px;
+      text-align: center;
+    }
+    .landing-container h2 { font-size: 28px; margin-bottom: 24px; }
+    .search {
+      width: 100%; padding: 16px 24px; font-size: 16px;
+      border: 1px solid var(--border); border-radius: 12px;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .landing-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px; max-height: 60vh; overflow-y: auto; padding: 12px 4px; margin-top: 24px;
+    }
+    .state-row {
+      background: white; border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px; display: flex; justify-content: space-between;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .state-row:hover { border-color: var(--primary); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(139,92,246,0.1); }
+    .state-row .state-name { font-weight: 500; }
+
+    /* DASHBOARD LAYOUT */
+    #dashboard-view { display: none; padding: 32px 40px; max-width: 1400px; margin: 0 auto; }
+    
+    /* Header */
+    .dash-header { margin-bottom: 32px; }
+    .dash-header h1 { font-size: 24px; margin-bottom: 4px; }
+    .dash-header p { color: var(--text-muted); margin: 0; font-size: 14px; }
+    
+    /* Hero Summary */
+    .hero-summary {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 24px;
+    }
+    .metric-box {
+      background: white; border: 1px solid var(--border); border-radius: 12px;
+      padding: 20px;
+    }
+    .metric-box .label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+    .metric-box .val { font-size: 24px; font-weight: 700; color: var(--text-main); }
+    
+    /* Main Content */
+    .main-grid {
+      display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-bottom: 24px;
+    }
+    @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+    
+    .chart-card { min-height: 400px; padding: 24px 0; }
+    .chart-card h3 { padding: 0 24px; margin-bottom: 16px; }
+
+    .insights-card h3 { margin-bottom: 20px; }
+    .insight-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .insight-row:last-child { border-bottom: none; }
+    .insight-label { color: var(--text-muted); }
+    .insight-val { font-weight: 600; }
+    .ai-summary { background: var(--primary-light); padding: 16px; border-radius: 8px; margin-top: 20px; font-size: 13px; color: #4c1d95; line-height: 1.6; border-left: 3px solid var(--primary); }
+
+    /* Weekly Section & Model Performance Grid */
+    .bottom-grids { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    @media (max-width: 1024px) { .bottom-grids { grid-template-columns: 1fr; } }
+
+    .section-title { font-size: 16px; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    
+    /* Timeline List */
+    .timeline { display: flex; flex-direction: column; gap: 12px; }
+    .time-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px; background: white; border: 1px solid var(--border); border-radius: 10px;
+    }
+    .time-row .wk { width: 80px; font-weight: 600; color: var(--text-muted); }
+    .time-row .dt { width: 120px; font-size: 13px; color: var(--text-muted); }
+    .time-row .amt { flex: 1; font-weight: 700; font-size: 16px; text-align: right; }
+    .time-row .delta { width: 100px; text-align: right; font-size: 13px; font-weight: 600; }
+    .delta.up { color: var(--success); }
+    .delta.down { color: var(--danger); }
+
+    /* Model Cards */
+    .model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .model-card {
+      padding: 16px; background: white; border: 1px solid var(--border); border-radius: 10px;
+      position: relative; overflow: hidden;
+    }
+    .model-card.winner { border-color: var(--primary); box-shadow: 0 4px 12px rgba(139,92,246,0.1); }
+    .model-card.winner::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--primary); }
+    .model-card .m-name { font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between;}
+    .model-card .m-mape { font-size: 20px; font-weight: 700; }
+    
+    #error { background: var(--danger-light); color: var(--danger); padding: 16px; border-radius: 8px; margin-bottom: 24px; display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- LANDING PAGE -->
+  <div id="landing-view">
+    <div class="landing-container">
+      <div class="flex-center" style="margin-bottom: 24px;">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary)"><polyline points="3 17 9 11 13 15 21 7"></polyline><polyline points="14 7 21 7 21 14"></polyline></svg>
+      </div>
+      <h2>Select a State to View Forecasts</h2>
+      <input type="text" class="search" id="landing-search" placeholder="Search for a state..." />
+      <div class="landing-grid" id="landing-state-list"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard-view">
+    <header class="dash-header flex-between">
+      <div>
+        <h1 id="dash-title">Sales Forecast</h1>
+        <p id="dash-subtitle">Loading...</p>
+      </div>
+      <div style="display: flex; gap: 12px;">
+        <button class="btn btn-outline" onclick="goHome()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          Change State
+        </button>
+        <button class="btn btn-primary" onclick="alert('Report downloading...')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download Report
+        </button>
+      </div>
+    </header>
+
+    <div id="error"></div>
+
+    <!-- Hero Metrics -->
+    <section class="hero-summary">
+      <div class="metric-box">
+        <div class="label">Selected State</div>
+        <div class="val" id="metric-state">—</div>
+      </div>
+      <div class="metric-box">
+        <div class="label">Forecast Trend</div>
+        <div class="val" id="metric-trend">—</div>
+      </div>
+      <div class="metric-box">
+        <div class="label">Confidence Score</div>
+        <div class="val" id="metric-conf">—</div>
+      </div>
+      <div class="metric-box">
+        <div class="label">Best Model</div>
+        <div class="val"><span class="badge purple" id="metric-model">—</span></div>
+      </div>
+      <div class="metric-box">
+        <div class="label">Mean MAPE</div>
+        <div class="val" id="metric-mape">—</div>
+      </div>
+    </section>
+
+    <!-- Main Chart & Insights -->
+    <section class="main-grid">
+      <div class="card chart-card">
+        <h3>8-Week Projection Pipeline</h3>
+        <div id="chart"></div>
+      </div>
+      
+      <div class="card insights-card">
+        <h3>Key Insights</h3>
+        <div class="insight-row">
+          <span class="insight-label">Peak Sales Week</span>
+          <span class="insight-val" id="ins-peak">—</span>
+        </div>
+        <div class="insight-row">
+          <span class="insight-label">Lowest Forecast Week</span>
+          <span class="insight-val" id="ins-low">—</span>
+        </div>
+        <div class="insight-row">
+          <span class="insight-label">Overall Direction</span>
+          <span class="insight-val" id="ins-dir">—</span>
+        </div>
+        <div class="insight-row">
+          <span class="insight-label">Avg Weekly Volume</span>
+          <span class="insight-val" id="ins-avg">—</span>
+        </div>
+        <div class="ai-summary">
+          <strong style="display:block; margin-bottom: 4px;">✨ AI Insight Summary</strong>
+          <span id="ins-ai">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Grids -->
+    <section class="bottom-grids">
+      <div>
+        <h3 class="section-title">Weekly Forecast Breakdown</h3>
+        <div class="timeline" id="fc-timeline"></div>
+      </div>
+      <div>
+        <h3 class="section-title">Model Performance Comparison</h3>
+        <div class="model-grid" id="perf-grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+  const fmtMoney = v => {
+    if (v >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
+    if (v >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
+    if (v >= 1e3) return '$' + (v / 1e3).toFixed(1) + 'K';
+    return '$' + v.toFixed(0);
+  };
+  const fmtFull = v => new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', maximumFractionDigits: 0 }).format(v);
+
+  let statesIndex = [];
+  let metricsData = [];
+  let selected = null;
+  let currentStateData = null;
+
+  async function fetchJSON(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
+
+  async function loadStates() {
+    try {
+      statesIndex = await fetchJSON('/states');
+      metricsData = await fetchJSON('/metrics');
+      renderLandingStates('');
+    } catch (e) {
+      showError('Could not load API data. Is the backend running? ' + e.message);
+    }
+  }
+
+  function renderLandingStates(filter) {
+    const list = document.getElementById('landing-state-list');
+    list.innerHTML = '';
+    const f = filter.trim().toLowerCase();
+    for (const s of statesIndex) {
+      if (f && !s.state.toLowerCase().includes(f)) continue;
+      const row = document.createElement('div');
+      row.className = 'state-row';
+      row.innerHTML = `
+        <span class="state-name">${s.state}</span>
+        <span class="badge gray">${s.best_model}</span>`;
+      row.addEventListener('click', () => selectState(s.state));
+      list.appendChild(row);
+    }
+  }
+
+  document.getElementById('landing-search').addEventListener('input', e => renderLandingStates(e.target.value));
+
+  function selectState(stateName) {
+    selected = stateName;
+    currentStateData = statesIndex.find(s => s.state === stateName);
+    document.getElementById('landing-view').style.display = 'none';
+    document.getElementById('dashboard-view').style.display = 'block';
+    document.getElementById('dash-title').textContent = `${stateName} Sales Forecast`;
+    
+    // Default to 8 weeks for now
+    runForecast(8);
+  }
+
+  function goHome() {
+    selected = null;
+    document.getElementById('dashboard-view').style.display = 'none';
+    document.getElementById('landing-view').style.display = 'flex';
+    document.getElementById('landing-search').value = '';
+    renderLandingStates('');
+  }
+
+  function showError(msg) {
+    const err = document.getElementById('error');
+    if (msg) { err.textContent = msg; err.style.display = 'block'; }
+    else { err.style.display = 'none'; }
+  }
+
+  async function runForecast(horizon) {
+    showError('');
+    try {
+      const [hist, fc] = await Promise.all([
+        fetchJSON(`/history/${encodeURIComponent(selected)}?weeks=52`),
+        fetchJSON(`/forecast/${encodeURIComponent(selected)}?horizon=${horizon}`),
+      ]);
+      
+      document.getElementById('dash-subtitle').textContent = `Best model: ${fc.model} • ${horizon}-week forecast`;
+      
+      updateMetrics(fc, hist);
+      drawChart(hist, fc);
+      drawTimeline(fc, hist);
+      drawModelPerformance();
+      
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  function updateMetrics(fc, hist) {
+    const lastHist = hist.history.length ? hist.history[hist.history.length - 1].y : 0;
+    const lastFc = fc.forecast.length ? fc.forecast[fc.forecast.length - 1].yhat : 0;
+    
+    // Trend
+    const pct = lastHist ? ((lastFc - lastHist) / lastHist * 100) : 0;
+    const trendEl = document.getElementById('metric-trend');
+    trendEl.textContent = `${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%`;
+    trendEl.style.color = pct >= 0 ? 'var(--success)' : 'var(--danger)';
+
+    // Confidence
+    const mape = currentStateData.validation_mape || 0;
+    const conf = Math.max(0, 100 - mape).toFixed(1);
+    const confEl = document.getElementById('metric-conf');
+    confEl.textContent = `${conf}%`;
+    confEl.style.color = conf >= 80 ? 'var(--success)' : (conf >= 60 ? '#f59e0b' : 'var(--danger)');
+
+    document.getElementById('metric-state').textContent = fc.state;
+    document.getElementById('metric-model').textContent = fc.model;
+    document.getElementById('metric-mape').textContent = mape ? `${mape.toFixed(2)}%` : '—';
+
+    // Insights
+    let maxFc = -1, minFc = Infinity;
+    let maxWk = '', minWk = '';
+    let sum = 0;
+    fc.forecast.forEach((p, i) => {
+      sum += p.yhat;
+      if(p.yhat > maxFc) { maxFc = p.yhat; maxWk = `Week ${i+1}`; }
+      if(p.yhat < minFc) { minFc = p.yhat; minWk = `Week ${i+1}`; }
+    });
+    const avg = sum / fc.forecast.length;
+
+    document.getElementById('ins-peak').textContent = `${maxWk} (${fmtMoney(maxFc)})`;
+    document.getElementById('ins-low').textContent = `${minWk} (${fmtMoney(minFc)})`;
+    document.getElementById('ins-dir').textContent = pct >= 0 ? 'Upward' : 'Downward';
+    document.getElementById('ins-avg').textContent = fmtMoney(avg);
+
+    // AI Summary
+    const dirTxt = pct >= 0 ? 'grow' : 'contract';
+    const aiTxt = `Sales in ${fc.state} are projected to ${dirTxt} by ${Math.abs(pct).toFixed(1)}% over the next ${fc.horizon_weeks} weeks. The highest volume is expected in ${maxWk}. The ${fc.model} model provides a ${conf}% confidence score for this projection.`;
+    document.getElementById('ins-ai').textContent = aiTxt;
+  }
+
+  function drawChart(hist, fc) {
+    const histX = hist.history.map(p => p.week_start);
+    const histY = hist.history.map(p => p.y);
+    const fcX = fc.forecast.map(p => p.week_start);
+    const fcY = fc.forecast.map(p => p.yhat);
+
+    const bridgeX = [histX[histX.length - 1], fcX[0]];
+    const bridgeY = [histY[histY.length - 1], fcY[0]];
+
+    const traceHist = {
+      x: histX, y: histY, mode: 'lines', name: 'History',
+      line: { color: '#cbd5e1', width: 2.5, shape: 'spline' },
+      hovertemplate: '<b>%{x}</b><br>%{y:$,.0f}<extra>actual</extra>',
+    };
+    const traceBridge = {
+      x: bridgeX, y: bridgeY, mode: 'lines',
+      line: { color: '#cbd5e1', width: 2, dash: 'dot' },
+      hoverinfo: 'skip', showlegend: false,
+    };
+    const traceFc = {
+      x: fcX, y: fcY, mode: 'lines+markers', name: `Forecast`,
+      line: { color: '#8b5cf6', width: 3, shape: 'spline' },
+      marker: { color: '#8b5cf6', size: 6, line: { color: '#fff', width: 2 } },
+      fill: 'tozeroy', fillcolor: 'rgba(139,92,246,0.1)',
+      hovertemplate: '<b>%{x}</b><br>%{y:$,.0f}<extra>forecast</extra>',
+    };
+
+    const lastHist = histX[histX.length - 1];
+    Plotly.newPlot('chart', [traceHist, traceBridge, traceFc], {
+      margin: { t: 10, l: 50, r: 20, b: 40 },
+      paper_bgcolor: 'rgba(255,255,255,0)',
+      plot_bgcolor: 'rgba(255,255,255,0)',
+      xaxis: { gridcolor: '#f3f4f6', color: '#6b7280', showgrid: false },
+      yaxis: { gridcolor: '#f3f4f6', color: '#6b7280', tickformat: '$.2s', showgrid: true, zeroline: false },
+      font: { color: '#111827', family: 'Inter' },
+      legend: { orientation: 'h', x: 0, y: 1.1, font: { color: '#6b7280' } },
+      shapes: [{
+        type: 'line',
+        x0: lastHist, x1: lastHist, y0: 0, y1: 1, yref: 'paper',
+        line: { color: '#cbd5e1', width: 1, dash: 'dash' },
+      }],
+      annotations: [{
+        x: lastHist, y: 1.05, yref: 'paper',
+        text: 'NOW', showarrow: false,
+        font: { color: '#6b7280', size: 10, weight: 'bold' },
+      }],
+    }, { displaylogo: false, responsive: true, displayModeBar: false });
+  }
+
+  function drawTimeline(fc, hist) {
+    const tl = document.getElementById('fc-timeline');
+    tl.innerHTML = '';
+    const lastActual = hist.history.length ? hist.history[hist.history.length - 1].y : null;
+    let prev = lastActual;
+    
+    fc.forecast.forEach((p, i) => {
+      let deltaStr = '';
+      if (prev != null) {
+        const pct = (p.yhat - prev) / Math.max(prev, 1) * 100;
+        const cls = pct >= 0 ? 'up' : 'down';
+        const arr = pct >= 0 ? '▲' : '▼';
+        deltaStr = `<div class="delta ${cls}">${arr} ${Math.abs(pct).toFixed(1)}%</div>`;
+      }
+      
+      const row = document.createElement('div');
+      row.className = 'time-row';
+      row.innerHTML = `
+        <div class="wk">Week ${i + 1}</div>
+        <div class="dt">${p.week_start}</div>
+        <div class="amt">${fmtMoney(p.yhat)}</div>
+        ${deltaStr}
+      `;
+      tl.appendChild(row);
+      prev = p.yhat;
+    });
+  }
+
+  function drawModelPerformance() {
+    const grid = document.getElementById('perf-grid');
+    grid.innerHTML = '';
+    
+    const stateMetrics = metricsData.find(m => m.state === selected);
+    if (!stateMetrics) return;
+
+    const models = ['mape_sarima', 'mape_prophet', 'mape_xgboost', 'mape_lstm'];
+    models.forEach(m => {
+      const val = stateMetrics[m];
+      const modelName = m.split('_')[1].toUpperCase();
+      const isWinner = currentStateData.best_model.toLowerCase() === modelName.toLowerCase() || 
+                       (modelName === 'SARIMA' && currentStateData.best_model === 'sarima') ||
+                       (modelName === 'PROPHET' && currentStateData.best_model === 'prophet'); // Handle case matching
+
+      const card = document.createElement('div');
+      card.className = `model-card ${isWinner ? 'winner' : ''}`;
+      
+      const badge = isWinner ? `<span class="badge purple" style="font-size:10px;">Best</span>` : '';
+      
+      card.innerHTML = `
+        <div class="m-name">${modelName} ${badge}</div>
+        <div class="m-mape">${val != null ? val.toFixed(2) + '%' : 'N/A'}</div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">MAPE Error</div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  (async () => {
+    await loadStates();
+  })();
+  </script>
+</body>
+</html>
