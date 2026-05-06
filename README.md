@@ -6,7 +6,7 @@
 
 ## 📖 About the Project
 
-This project implements an end-to-end machine learning pipeline to forecast the **next 8 to 16 weeks of sales for US states**. It is designed with clean architecture principles, treating the machine learning models as a scalable backend service paired with a visually striking, premium frontend interface.
+This project implements an end-to-end machine learning pipeline to forecast the **next 8 weeks of sales for US states**. It is designed with clean architecture principles, treating the machine learning models as a scalable backend service paired with a visually striking, premium frontend interface.
 
 **Key Features:**
 - **Automated Model Selection**: Trains 4 distinct model families per state (SARIMA, Facebook Prophet, XGBoost, LSTM) and automatically selects the champion model based on validation MAPE.
